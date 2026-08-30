@@ -2,6 +2,7 @@ package ws
 
 import (
 	"bufio"
+	"crypto/rand"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -20,8 +22,9 @@ func Accept(key string) string {
 }
 
 type Conn struct {
-	conn   net.Conn
-	reader *bufio.Reader
+	conn    net.Conn
+	reader  *bufio.Reader
+	masking bool
 }
 
 func Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error) {
@@ -150,22 +153,84 @@ func (c *Conn) WriteText(data []byte) error { return c.writeFrame(opText, data) 
 func (c *Conn) writeFrame(opcode byte, data []byte) error {
 	header := []byte{0x80 | opcode}
 	length := len(data)
+	maskBit := byte(0)
+	if c.masking {
+		maskBit = 0x80
+	}
 	switch {
 	case length < 126:
-		header = append(header, byte(length))
+		header = append(header, maskBit|byte(length))
 	case length < 1<<16:
-		header = append(header, 126, byte(length>>8), byte(length))
+		header = append(header, maskBit|126, byte(length>>8), byte(length))
 	default:
-		header = append(header, 127)
+		header = append(header, maskBit|127)
 		ext := make([]byte, 8)
 		binary.BigEndian.PutUint64(ext, uint64(length))
 		header = append(header, ext...)
 	}
+	payload := data
+	if c.masking {
+		var mask [4]byte
+		_, _ = rand.Read(mask[:])
+		header = append(header, mask[:]...)
+		payload = make([]byte, len(data))
+		for i := range data {
+			payload[i] = data[i] ^ mask[i%4]
+		}
+	}
 	if _, err := c.conn.Write(header); err != nil {
 		return err
 	}
-	_, err := c.conn.Write(data)
+	_, err := c.conn.Write(payload)
 	return err
+}
+
+func Dial(rawURL string) (*Conn, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	host := u.Host
+	if u.Port() == "" {
+		host = host + ":80"
+	}
+	netConn, err := net.Dial("tcp", host)
+	if err != nil {
+		return nil, err
+	}
+	var keyBytes [16]byte
+	_, _ = rand.Read(keyBytes[:])
+	key := base64.StdEncoding.EncodeToString(keyBytes[:])
+	path := u.RequestURI()
+	if path == "" {
+		path = "/"
+	}
+	request := "GET " + path + " HTTP/1.1\r\n" +
+		"Host: " + u.Host + "\r\n" +
+		"Upgrade: websocket\r\n" +
+		"Connection: Upgrade\r\n" +
+		"Sec-WebSocket-Version: 13\r\n" +
+		"Sec-WebSocket-Key: " + key + "\r\n\r\n"
+	if _, err := netConn.Write([]byte(request)); err != nil {
+		_ = netConn.Close()
+		return nil, err
+	}
+	reader := bufio.NewReader(netConn)
+	response, err := http.ReadResponse(reader, nil)
+	if err != nil {
+		_ = netConn.Close()
+		return nil, err
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusSwitchingProtocols {
+		_ = netConn.Close()
+		return nil, fmt.Errorf("handshake failed: %s", response.Status)
+	}
+	if response.Header.Get("Sec-WebSocket-Accept") != Accept(key) {
+		_ = netConn.Close()
+		return nil, fmt.Errorf("bad accept header")
+	}
+	return &Conn{conn: netConn, reader: reader, masking: true}, nil
 }
 
 func (c *Conn) Close() error {
