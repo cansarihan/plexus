@@ -1,0 +1,13 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: none
+  enable: [errcheck, govet, ineffassign, staticcheck, unused, misspell, bodyclose, gosec]
+  settings:
+    errcheck:
+      exclude-functions: [fmt.Fprint, fmt.Fprintf, fmt.Fprintln, fmt.Print, fmt.Printf]
+    gosec:
+      excludes: [G112, G115, G204, G302, G304, G305, G401, G402, G404, G505]
+formatters:
+  enable: [gofmt]

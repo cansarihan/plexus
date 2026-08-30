@@ -1,0 +1,21 @@
+name: Release
+on:
+  push: {tags: ["v*"]}
+permissions: {contents: write}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache: true}
+      - run: |
+          version="${GITHUB_REF_NAME}"; mkdir -p dist
+          for t in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
+            goos="${t%/*}"; goarch="${t#*/}"; out="plexus_${version}_${goos}_${goarch}"; ext=""
+            [ "$goos" = windows ] && ext=".exe"
+            GOOS=$goos GOARCH=$goarch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "dist/${out}/plexus${ext}" ./cmd/plexus
+            tar -czf "dist/${out}.tar.gz" -C dist "${out}"
+          done
+      - uses: softprops/action-gh-release@v2
+        with: {files: "dist/*.tar.gz", generate_release_notes: true}
