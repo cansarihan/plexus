@@ -1,1 +1,50 @@
-placeholder
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plexus</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="favicon.svg">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="4" fill="#3ddc84"/>
+      <g stroke="#3ddc84" stroke-width="1.4" opacity="0.7">
+        <line x1="20" y1="20" x2="34" y2="12"/><line x1="20" y1="20" x2="34" y2="28"/>
+        <line x1="20" y1="20" x2="8" y2="10"/><line x1="20" y1="20" x2="8" y2="30"/>
+      </g>
+      <circle cx="34" cy="12" r="2.6" fill="#3ddc84"/><circle cx="34" cy="28" r="2.6" fill="#3ddc84"/>
+      <circle cx="8" cy="10" r="2.6" fill="#3ddc84"/><circle cx="8" cy="30" r="2.6" fill="#3ddc84"/>
+    </svg>
+    <span class="wordmark">PLEXUS</span>
+    <span class="sub">websocket fan-out gateway</span>
+  </div>
+  <div class="stats">
+    <span class="stat"><b id="s-rate">0</b> msg/s</span>
+    <span class="stat"><b id="s-clients">0</b> clients</span>
+    <span class="stat"><b id="s-channels">0</b> channels</span>
+    <span class="stat"><b id="s-delivered">0</b> delivered</span>
+  </div>
+</header>
+<main>
+  <section class="graph-wrap">
+    <svg class="graph" id="graph" viewBox="0 0 800 640" preserveAspectRatio="xMidYMid meet"></svg>
+    <span class="graph-label">fan-out topology</span>
+  </section>
+  <aside class="side">
+    <div class="panel">
+      <div class="panel-head">Channels</div>
+      <div class="list" id="channels"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">Live activity</div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
